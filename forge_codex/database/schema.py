@@ -109,6 +109,167 @@ class Database:
             )
         """)
 
+        # Locations table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS locations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                location_type TEXT,
+                region TEXT,
+                parent_location_id INTEGER,
+                population INTEGER,
+                cultural_origin_id INTEGER,
+                status TEXT CHECK(status IN ('draft', 'in-progress', 'complete')) DEFAULT 'draft',
+                tags TEXT,
+                description TEXT,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (parent_location_id) REFERENCES locations(id),
+                FOREIGN KEY (cultural_origin_id) REFERENCES cultural_rules(id)
+            )
+        """)
+
+        # Materials table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS materials (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                material_type TEXT,
+                rarity TEXT CHECK(rarity IN ('common', 'uncommon', 'rare', 'legendary', 'unique')),
+                origin_location_id INTEGER,
+                cultural_origin_id INTEGER,
+                properties TEXT,
+                uses TEXT,
+                status TEXT CHECK(status IN ('draft', 'in-progress', 'complete')) DEFAULT 'draft',
+                tags TEXT,
+                description TEXT,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (origin_location_id) REFERENCES locations(id),
+                FOREIGN KEY (cultural_origin_id) REFERENCES cultural_rules(id)
+            )
+        """)
+
+        # Creatures table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS creatures (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                creature_type TEXT,
+                habitat_id INTEGER,
+                threat_level INTEGER CHECK(threat_level BETWEEN 1 AND 10),
+                cultural_origin_id INTEGER,
+                abilities TEXT,
+                weaknesses TEXT,
+                status TEXT CHECK(status IN ('draft', 'in-progress', 'complete')) DEFAULT 'draft',
+                tags TEXT,
+                description TEXT,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (habitat_id) REFERENCES locations(id),
+                FOREIGN KEY (cultural_origin_id) REFERENCES cultural_rules(id)
+            )
+        """)
+
+        # Factions table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS factions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                faction_type TEXT,
+                leader_id INTEGER,
+                headquarters_id INTEGER,
+                cultural_origin_id INTEGER,
+                goals TEXT,
+                resources TEXT,
+                member_count INTEGER,
+                status TEXT CHECK(status IN ('draft', 'in-progress', 'complete')) DEFAULT 'draft',
+                tags TEXT,
+                description TEXT,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (leader_id) REFERENCES characters(id),
+                FOREIGN KEY (headquarters_id) REFERENCES locations(id),
+                FOREIGN KEY (cultural_origin_id) REFERENCES cultural_rules(id)
+            )
+        """)
+
+        # Concepts table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS concepts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                concept_type TEXT,
+                related_category_id INTEGER,
+                cultural_origin_id INTEGER,
+                manifestation TEXT,
+                rules TEXT,
+                status TEXT CHECK(status IN ('draft', 'in-progress', 'complete')) DEFAULT 'draft',
+                tags TEXT,
+                description TEXT,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (related_category_id) REFERENCES categories(id),
+                FOREIGN KEY (cultural_origin_id) REFERENCES cultural_rules(id)
+            )
+        """)
+
+        # Events table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                event_type TEXT,
+                date TEXT,
+                location_id INTEGER,
+                participants TEXT,
+                outcome TEXT,
+                cultural_origin_id INTEGER,
+                status TEXT CHECK(status IN ('draft', 'in-progress', 'complete')) DEFAULT 'draft',
+                tags TEXT,
+                description TEXT,
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (location_id) REFERENCES locations(id),
+                FOREIGN KEY (cultural_origin_id) REFERENCES cultural_rules(id)
+            )
+        """)
+
+        # Relationships table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS relationships (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                entity_type_from TEXT NOT NULL,
+                entity_id_from INTEGER NOT NULL,
+                entity_type_to TEXT NOT NULL,
+                entity_id_to INTEGER NOT NULL,
+                relationship_type TEXT NOT NULL,
+                description TEXT,
+                strength INTEGER CHECK(strength BETWEEN 1 AND 10),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        # Version History table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS version_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                entity_type TEXT NOT NULL,
+                entity_id INTEGER NOT NULL,
+                version_number INTEGER NOT NULL,
+                snapshot_data TEXT NOT NULL,
+                change_description TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
         # Create indexes for better performance
         cursor.execute("""
             CREATE INDEX IF NOT EXISTS idx_characters_name ON characters(name)
@@ -130,12 +291,52 @@ class Database:
             CREATE INDEX IF NOT EXISTS idx_boons_peak ON boons(peak_required)
         """)
 
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_locations_name ON locations(name)
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_materials_name ON materials(name)
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_creatures_name ON creatures(name)
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_factions_name ON factions(name)
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_events_date ON events(date)
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_relationships_from ON relationships(entity_type_from, entity_id_from)
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_relationships_to ON relationships(entity_type_to, entity_id_to)
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_version_history ON version_history(entity_type, entity_id)
+        """)
+
         self.conn.commit()
         print("✓ Database tables created successfully")
 
     def reset_database(self):
         """Drop all tables and recreate (for development)."""
         cursor = self.conn.cursor()
+        cursor.execute("DROP TABLE IF EXISTS version_history")
+        cursor.execute("DROP TABLE IF EXISTS relationships")
+        cursor.execute("DROP TABLE IF EXISTS events")
+        cursor.execute("DROP TABLE IF EXISTS concepts")
+        cursor.execute("DROP TABLE IF EXISTS factions")
+        cursor.execute("DROP TABLE IF EXISTS creatures")
+        cursor.execute("DROP TABLE IF EXISTS materials")
+        cursor.execute("DROP TABLE IF EXISTS locations")
         cursor.execute("DROP TABLE IF EXISTS characters")
         cursor.execute("DROP TABLE IF EXISTS boons")
         cursor.execute("DROP TABLE IF EXISTS categories")
