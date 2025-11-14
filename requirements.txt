@@ -1,0 +1,14 @@
+# Forge Codex Dependencies
+
+# TUI Framework
+textual>=0.45.0
+
+# Rich text formatting (dependency of Textual)
+rich>=13.0.0
+
+# Optional: Name generation enhancements
+# markovify>=0.9.4
+# python-Levenshtein>=0.21.0
+# pronouncing>=0.2.0
+
+# Note: SQLite3 is included with Python standard library
