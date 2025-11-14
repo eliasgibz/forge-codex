@@ -104,7 +104,11 @@ def generate_character_name(cultural_rules: Dict) -> Tuple[str, str]:
             return name.capitalize(), f"{method} + modifications + suffix"
 
     # If we failed to generate within syllable range, return best attempt
-    base = generate_markov_names(example_names, count=1)[0] if example_names else "Unnamed"
+    if example_names:
+        markov_results = generate_markov_names(example_names, count=1)
+        base = markov_results[0] if markov_results else "Unnamed"
+    else:
+        base = "Unnamed"
     return (base + suffix).capitalize(), "Fallback"
 
 
@@ -305,3 +309,116 @@ def generate_creature_name(cultural_rules: Dict, habitat: str = None) -> str:
         # Add creature suffix
         suffixes = ['drake', 'beast', 'stalker', 'spawn', 'wyrm', 'hound']
         return base + random.choice(suffixes)
+
+
+def generate_faction_name(cultural_rules: Dict) -> str:
+    """
+    Generate a faction name.
+
+    Args:
+        cultural_rules: Cultural rule set dict
+
+    Returns:
+        Generated faction name
+    """
+    example_names = cultural_rules.get('example_names', [])
+    phonetic_inv = cultural_rules.get('phonetic_inventory', {})
+    themes = cultural_rules.get('themes', [])
+
+    # Generate base
+    if example_names:
+        candidates = generate_markov_names(example_names, count=1)
+        base = candidates[0].capitalize() if candidates else generate_template_name(phonetic_inv, 'CVC').capitalize()
+    else:
+        base = generate_template_name(phonetic_inv, cultural_rules.get('syllable_structure', 'CVC')).capitalize()
+
+    # Add faction descriptor
+    descriptors = ['Order', 'Guild', 'Covenant', 'Circle', 'Brotherhood', 'Alliance', 'Syndicate', 'Clan']
+
+    # Sometimes use theme prefix
+    if themes and random.random() < 0.4:
+        theme = random.choice(themes).capitalize()
+        return f"{theme} {random.choice(descriptors)}"
+    else:
+        return f"{base} {random.choice(descriptors)}"
+
+
+def generate_concept_name(cultural_rules: Dict) -> str:
+    """
+    Generate a concept name.
+
+    Args:
+        cultural_rules: Cultural rule set dict
+
+    Returns:
+        Generated concept name
+    """
+    example_names = cultural_rules.get('example_names', [])
+    phonetic_inv = cultural_rules.get('phonetic_inventory', {})
+    themes = cultural_rules.get('themes', [])
+
+    # Generate base
+    if example_names:
+        candidates = generate_markov_names(example_names, count=1)
+        base = candidates[0].capitalize() if candidates else generate_template_name(phonetic_inv, 'CVC').capitalize()
+    else:
+        base = generate_template_name(phonetic_inv, cultural_rules.get('syllable_structure', 'CVC')).capitalize()
+
+    # Concepts often have "The" prefix
+    if random.random() < 0.6:
+        return f"The {base}"
+    else:
+        return base
+
+
+def generate_event_name(cultural_rules: Dict) -> str:
+    """
+    Generate an event name.
+
+    Args:
+        cultural_rules: Cultural rule set dict
+
+    Returns:
+        Generated event name
+    """
+    example_names = cultural_rules.get('example_names', [])
+    phonetic_inv = cultural_rules.get('phonetic_inventory', {})
+    themes = cultural_rules.get('themes', [])
+
+    # Generate base
+    if example_names:
+        candidates = generate_markov_names(example_names, count=1)
+        base = candidates[0].capitalize() if candidates else generate_template_name(phonetic_inv, 'CVC').capitalize()
+    else:
+        base = generate_template_name(phonetic_inv, cultural_rules.get('syllable_structure', 'CVC')).capitalize()
+
+    # Events often have descriptive prefixes
+    event_types = ['Battle', 'Siege', 'Fall', 'Rise', 'War', 'Treaty', 'Founding', 'Destruction']
+
+    return f"{random.choice(event_types)} of {base}"
+
+
+def generate_name_for_entity_type(cultural_rules: Dict, entity_type: str, **kwargs) -> str:
+    """
+    Generate a name for any entity type.
+
+    Args:
+        cultural_rules: Cultural rule set dict
+        entity_type: Type of entity
+        **kwargs: Additional parameters for specific generators
+
+    Returns:
+        Generated name
+    """
+    generators = {
+        'character': lambda: generate_character_name(cultural_rules)[0],
+        'location': lambda: generate_location_name(cultural_rules, kwargs.get('descriptor')),
+        'material': lambda: generate_material_name(cultural_rules),
+        'creature': lambda: generate_creature_name(cultural_rules, kwargs.get('habitat')),
+        'faction': lambda: generate_faction_name(cultural_rules),
+        'concept': lambda: generate_concept_name(cultural_rules),
+        'event': lambda: generate_event_name(cultural_rules),
+    }
+
+    generator = generators.get(entity_type, lambda: "Unnamed")
+    return generator()

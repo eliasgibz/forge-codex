@@ -4,21 +4,31 @@ A powerful TUI (Terminal User Interface) worldbuilding catalog tool for the "Box
 
 ## Features
 
-### Phase 1 (Current Implementation)
+### Completed Features (Phases 1-3)
 
-- **Character Management**: Create, edit, and organize characters with detailed power system tracking
+- **7 Entity Types**: Characters, Locations, Materials, Creatures, Factions, Concepts, Events
 - **Power System**: Track the Boon system with Greek god templates (Boundary, Order, Truth, Navigator)
-- **Name Generation**: Generate culturally-consistent names using linguistic rules inspired by African languages
+- **Name Generation**: Generate culturally-consistent names for ALL entity types using linguistic rules
 - **Cultural Systems**: Three pre-populated cultural rule sets (Northern Giants, Southern Artisans, Void-touched)
+- **Relationships System**: Link entities together with typed relationships
+- **Version History**: Track changes with automatic snapshots and restore capability
+- **Export Functionality**: Export to Markdown, HTML, and JSON formats
 - **Search & Filter**: Full-text search and status-based filtering
 - **Keyboard-Driven Interface**: Efficient keyboard shortcuts for rapid data entry
+- **Integrated Help**: Built-in documentation and keyboard shortcut reference
 
-### Entity Types (Phase 1)
+### Entity Types
 
-1. **Characters** - Full CRUD with power system integration
-2. **Categories** - Greek god conceptual templates for powers
-3. **Boons** - Specific abilities within categories
-4. **Cultural Rules** - Linguistic rule sets for name generation
+1. **Characters** - Full CRUD with power system integration, peak levels, soul cores, boons
+2. **Locations** - Cities, regions, and places with population and hierarchy
+3. **Materials** - Unique materials with rarity levels and properties
+4. **Creatures** - Monsters and beings with threat levels and abilities
+5. **Factions** - Organizations and groups with leaders and member counts
+6. **Concepts** - Abstract ideas and magical laws
+7. **Events** - Historical events and timeline entries
+8. **Categories** - Greek god conceptual templates for powers (Boundary, Order, Truth, Navigator)
+9. **Boons** - Specific abilities within each category
+10. **Cultural Rules** - Linguistic rule sets for name generation
 
 ## Installation
 
@@ -74,16 +84,21 @@ The database file will be created at: `forge_codex/data/forge_codex.db`
 
 **Global:**
 - `Ctrl+Q` - Quit application
-- `?` - Show help
+- `F1` - Show help documentation
+- `F2` - Show settings (planned)
 
 **Entity Management:**
 - `Ctrl+N` - Create new entity
 - `Ctrl+E` - Edit selected entity
 - `Ctrl+S` - Save changes
 - `Ctrl+D` - Delete selected entity
-
-**Tools:**
 - `Ctrl+G` - Generate name
+
+**Data & Views:**
+- `Ctrl+X` - Export data (Markdown/HTML/JSON)
+- `Ctrl+T` - Show timeline (planned)
+- `Ctrl+R` - Show relationships
+- `Ctrl+H` - Show version history
 
 **Navigation:**
 - `Tab` - Switch between panels
@@ -119,11 +134,19 @@ The database file will be created at: `forge_codex/data/forge_codex.db`
 
 ## Name Generation System
 
-The name generator uses a hybrid approach:
+The name generator uses a hybrid approach for ALL entity types:
 
 1. **Markov Chain Generation** - Trains on example names to create natural-sounding variants
 2. **Template-Based Generation** - Uses syllable structure patterns (CV, CVC, CVCV)
 3. **Modification Pipeline** - Applies sound shifts, vowel drift, and gemination
+4. **Entity-Specific Formatting** - Adds appropriate descriptors and suffixes for each entity type
+   - **Characters**: Personal names with cultural suffixes
+   - **Locations**: Geographic descriptors + base names
+   - **Materials**: Base names with material suffixes (-ite, -ium, -steel, etc.)
+   - **Creatures**: Base names with creature suffixes (drake, beast, stalker, etc.)
+   - **Factions**: Organization descriptors (Guild, Order, Circle, etc.)
+   - **Concepts**: Abstract names often prefixed with "The"
+   - **Events**: Historical event types (Battle of, Rise of, Fall of, etc.)
 
 ### Cultural Rule Sets
 
@@ -176,18 +199,20 @@ Specific abilities within each category. Example Boundary boons:
 forge_codex/
 ├── main.py               # Entry point
 ├── database/
-│   ├── schema.py         # Database schema and initialization
-│   └── models.py         # CRUD operations
+│   ├── schema.py         # Database schema and initialization (10 tables)
+│   └── models.py         # CRUD operations for all entity types
 ├── ui/
-│   ├── app.py            # Main Textual application
-│   ├── panels.py         # Left/right panel components
-│   ├── modals.py         # Modal dialogs
+│   ├── app.py            # Main Textual application with all features
+│   ├── panels.py         # Entity list and detail panels
+│   ├── modals.py         # Modal dialogs (create, export, help)
 │   └── widgets.py        # Custom widgets
 ├── name_generation/
 │   ├── markov.py         # Markov chain implementation
 │   ├── template.py       # Template-based generation
 │   ├── modifications.py  # Sound shifts and modifications
-│   └── generators.py     # Entity-specific generators
+│   └── generators.py     # Entity-specific generators for all types
+├── utils/
+│   └── export.py         # Export functionality (Markdown/HTML/JSON)
 └── data/
     └── forge_codex.db    # SQLite database (auto-created)
 ```
@@ -204,30 +229,41 @@ This will create/reset the database and populate it with default data.
 
 ### Adding New Entities
 
-To add support for new entity types (Locations, Materials, Creatures, etc.):
+The application now supports 7 main entity types with full CRUD operations:
 
-1. Add table definition in `database/schema.py`
-2. Add model class in `database/models.py`
-3. Add UI panel/form in `ui/panels.py`
-4. Update `ui/app.py` to handle the new entity type
+1. **Database Layer** (`database/schema.py`): All entity tables are defined
+2. **Model Layer** (`database/models.py`): Full CRUD operations for all entities
+3. **UI Layer** (`ui/panels.py`, `ui/modals.py`): Universal modal system for entity creation
+4. **Application Logic** (`ui/app.py`): Unified handlers for all entity types
 
-## Phase 2 Roadmap
+Additional systems:
+- **Version History**: Automatic snapshot creation on entity updates
+- **Relationships**: Many-to-many relationships between any entity types
+- **Export**: Flexible export system supporting multiple formats
 
-Planned features for the next phase:
+## Phase 2 & 3 - Implemented Features ✓
 
-- **More Entity Types**: Locations, Materials, Creatures, Factions, Concepts, Events
-- **Relationship System**: Link entities together (member_of, ally/enemy, etc.)
-- **Timeline View**: Chronological event tracking
-- **Version History**: Track changes with snapshots and restore capability
-- **Advanced Filters**: Complex filtering by tags, date ranges, etc.
+- ✅ **All Entity Types**: Locations, Materials, Creatures, Factions, Concepts, Events
+- ✅ **Name Generation for All Types**: Every entity type has culturally-appropriate name generation
+- ✅ **Relationship System**: Link entities together with typed relationships
+- ✅ **Version History**: Automatic snapshot creation and history tracking
+- ✅ **Export Functionality**: Markdown, HTML, and JSON export with multiple scope options
+- ✅ **Help Documentation**: Built-in comprehensive help system
+- ✅ **Error Handling**: Robust error handling throughout the application
+- ✅ **Universal Entity Creation**: Streamlined modal system for all entity types
+
+## Future Enhancements
+
+Potential features for future development:
+
+- **Timeline View**: Visual chronological event tracking
+- **Relationship Visualization**: Graph-based relationship viewer
 - **Cultural Rules Editor**: UI for creating/editing linguistic rule sets
-
-## Phase 3 Roadmap
-
-- **Export Functionality**: Markdown, HTML, JSON export
+- **Advanced Filters**: Complex filtering by tags, date ranges, and relationships
 - **Settings Page**: Customize appearance and behavior
 - **Dashboard**: Statistics and recent items overview
-- **Improved Styling**: Better themes and visual polish
+- **Import Functionality**: Import data from various formats
+- **Batch Operations**: Edit multiple entities at once
 
 ## Troubleshooting
 

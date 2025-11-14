@@ -11,7 +11,8 @@ from textual.reactive import reactive
 from ..database.schema import Database
 from ..database.models import DatabaseModels
 from .panels import EntityListPanel, EntityDetailPanel
-from .modals import NameGeneratorModal, ConfirmDialog, NewCharacterModal
+from .modals import (NameGeneratorModal, ConfirmDialog, NewCharacterModal,
+                     UniversalEntityModal, ExportModal, HelpModal)
 
 
 class ForgeCodexApp(App):
@@ -81,7 +82,12 @@ class ForgeCodexApp(App):
         Binding("ctrl+g", "generate_name", "Generate Name"),
         Binding("ctrl+s", "save_entity", "Save"),
         Binding("ctrl+e", "edit_entity", "Edit"),
-        Binding("question_mark", "show_help", "Help"),
+        Binding("ctrl+t", "show_timeline", "Timeline"),
+        Binding("ctrl+r", "show_relationships", "Relationships"),
+        Binding("ctrl+h", "show_version_history", "History"),
+        Binding("ctrl+x", "export_data", "Export"),
+        Binding("f1", "show_help", "Help"),
+        Binding("f2", "show_settings", "Settings"),
     ]
 
     TITLE = "Forge Codex - Box Giant Worldbuilding Tool"
@@ -91,10 +97,12 @@ class ForgeCodexApp(App):
         self.db = None
         self.models = None
         self.current_entity_type = "characters"
+        self.current_view = "entities"  # entities, timeline, relationships, settings, help
         self.selected_entity_id = None
         self.categories = []
         self.boons = []
         self.cultural_rules = []
+        self.locations = []
 
     def compose(self) -> ComposeResult:
         """Compose the application layout."""
@@ -108,35 +116,46 @@ class ForgeCodexApp(App):
 
     def on_mount(self):
         """Initialize the application."""
-        # Initialize database
-        self.db = Database()
-        self.db.initialize_database()
-        self.models = DatabaseModels(self.db.conn)
+        try:
+            # Initialize database
+            self.db = Database()
+            self.db.initialize_database()
+            self.models = DatabaseModels(self.db.conn)
 
-        # Load initial data
-        self.categories = self.models.categories.get_all()
-        self.boons = self.models.boons.get_all()
-        self.cultural_rules = self.models.cultural_rules.get_all()
+            # Load initial data
+            self.categories = self.models.categories.get_all()
+            self.boons = self.models.boons.get_all()
+            self.cultural_rules = self.models.cultural_rules.get_all()
+            self.locations = self.models.locations.get_all()
 
-        # Load initial entity list
-        self.refresh_entity_list()
+            # Load initial entity list
+            self.refresh_entity_list()
+        except Exception as e:
+            self.notify(f"Error initializing application: {str(e)}", severity="error")
 
     def refresh_entity_list(self):
         """Refresh the entity list based on current filters."""
-        left_panel = self.query_one("#left_panel", EntityListPanel)
+        try:
+            left_panel = self.query_one("#left_panel", EntityListPanel)
 
-        if self.current_entity_type == "characters":
-            entities = self.models.characters.get_all()
-        elif self.current_entity_type == "categories":
-            entities = self.categories
-        elif self.current_entity_type == "boons":
-            entities = self.boons
-        elif self.current_entity_type == "cultural_rules":
-            entities = self.cultural_rules
-        else:
-            entities = []
+            entity_type_map = {
+                "characters": lambda: self.models.characters.get_all(),
+                "locations": lambda: self.models.locations.get_all(),
+                "materials": lambda: self.models.materials.get_all(),
+                "creatures": lambda: self.models.creatures.get_all(),
+                "factions": lambda: self.models.factions.get_all(),
+                "concepts": lambda: self.models.concepts.get_all(),
+                "events": lambda: self.models.events.get_all(),
+                "categories": lambda: self.categories,
+                "boons": lambda: self.boons,
+                "cultural_rules": lambda: self.cultural_rules,
+            }
 
-        left_panel.update_entity_list(entities)
+            getter = entity_type_map.get(self.current_entity_type, lambda: [])
+            entities = getter()
+            left_panel.update_entity_list(entities)
+        except Exception as e:
+            self.notify(f"Error refreshing list: {str(e)}", severity="error")
 
     def on_select_changed(self, event: Select.Changed) -> None:
         """Handle select dropdown changes."""
@@ -210,11 +229,26 @@ class ForgeCodexApp(App):
 
     def action_new_entity(self):
         """Create a new entity."""
-        if self.current_entity_type == "characters":
-            self.push_screen(
-                NewCharacterModal(self.categories, self.cultural_rules),
-                self._handle_new_character
-            )
+        try:
+            if self.current_entity_type == "characters":
+                self.push_screen(
+                    NewCharacterModal(self.categories, self.cultural_rules),
+                    self._handle_new_character
+                )
+            elif self.current_entity_type in ["locations", "materials", "creatures", "factions", "concepts", "events"]:
+                self.push_screen(
+                    UniversalEntityModal(
+                        self.current_entity_type,
+                        self.cultural_rules,
+                        self.locations,
+                        self.categories
+                    ),
+                    self._handle_new_universal_entity
+                )
+            else:
+                self.notify(f"Creating {self.current_entity_type} not yet supported", severity="warning")
+        except Exception as e:
+            self.notify(f"Error creating entity: {str(e)}", severity="error")
 
     def _handle_new_character(self, data):
         """Handle new character creation."""
@@ -321,25 +355,182 @@ class ForgeCodexApp(App):
         if self.selected_entity_id:
             self.show_entity_details(self.selected_entity_id)
 
+    def _handle_new_universal_entity(self, data):
+        """Handle new universal entity creation."""
+        if data:
+            try:
+                entity_type = self.current_entity_type
+                model_map = {
+                    "locations": self.models.locations,
+                    "materials": self.models.materials,
+                    "creatures": self.models.creatures,
+                    "factions": self.models.factions,
+                    "concepts": self.models.concepts,
+                    "events": self.models.events,
+                }
+
+                model = model_map.get(entity_type)
+                if model:
+                    entity_id = model.create(data)
+
+                    # Create version snapshot
+                    self.models.version_history.create_snapshot(
+                        entity_type,
+                        entity_id,
+                        data,
+                        f"Created {entity_type}"
+                    )
+
+                    self.refresh_entity_list()
+                    self.selected_entity_id = entity_id
+                    self.notify(f"{entity_type.capitalize()} '{data['name']}' created successfully!")
+                else:
+                    self.notify(f"Unknown entity type: {entity_type}", severity="error")
+            except Exception as e:
+                self.notify(f"Error creating entity: {str(e)}", severity="error")
+
+    def action_export_data(self):
+        """Export data."""
+        try:
+            self.push_screen(
+                ExportModal(self.current_entity_type),
+                self._handle_export
+            )
+        except Exception as e:
+            self.notify(f"Error opening export dialog: {str(e)}", severity="error")
+
+    def _handle_export(self, result):
+        """Handle export data."""
+        if result:
+            try:
+                from ..utils.export import (export_entity_to_markdown, export_entities_to_markdown,
+                                           export_entity_to_html, export_entities_to_json, export_all_data)
+
+                format_type, scope = result
+
+                if scope == "all":
+                    # Export all data
+                    if format_type == "json":
+                        content = export_all_data(self.models)
+                        filename = f"forge_codex_all_data.json"
+                    else:
+                        self.notify("Full export only supports JSON format", severity="warning")
+                        return
+                else:
+                    # Get entities based on scope
+                    if scope == "type":
+                        # Get all entities of current type
+                        entity_type_map = {
+                            "characters": lambda: self.models.characters.get_all(),
+                            "locations": lambda: self.models.locations.get_all(),
+                            "materials": lambda: self.models.materials.get_all(),
+                            "creatures": lambda: self.models.creatures.get_all(),
+                            "factions": lambda: self.models.factions.get_all(),
+                            "concepts": lambda: self.models.concepts.get_all(),
+                            "events": lambda: self.models.events.get_all(),
+                        }
+                        getter = entity_type_map.get(self.current_entity_type, lambda: [])
+                        entities = getter()
+                    else:
+                        # Export selected entity only
+                        if not self.selected_entity_id:
+                            self.notify("No entity selected", severity="warning")
+                            return
+                        entities = [self._get_selected_entity()]
+
+                    # Generate export content
+                    if format_type == "markdown":
+                        if scope == "selection":
+                            from ..utils.export import export_entity_to_markdown
+                            content = export_entity_to_markdown(entities[0], self.current_entity_type)
+                        else:
+                            content = export_entities_to_markdown(entities, self.current_entity_type)
+                        filename = f"forge_codex_{self.current_entity_type}.md"
+                    elif format_type == "html":
+                        from ..utils.export import export_entity_to_html
+                        content = export_entity_to_html(entities[0], self.current_entity_type)
+                        filename = f"forge_codex_{entities[0].get('name', 'entity')}.html"
+                    elif format_type == "json":
+                        content = export_entities_to_json(entities, self.current_entity_type)
+                        filename = f"forge_codex_{self.current_entity_type}.json"
+
+                # Save to file
+                import os
+                export_dir = os.path.expanduser("~/forge_codex_exports")
+                os.makedirs(export_dir, exist_ok=True)
+                filepath = os.path.join(export_dir, filename)
+
+                with open(filepath, 'w', encoding='utf-8') as f:
+                    f.write(content)
+
+                self.notify(f"Exported to: {filepath}", severity="information")
+            except Exception as e:
+                self.notify(f"Error exporting: {str(e)}", severity="error")
+
+    def _get_selected_entity(self):
+        """Get the currently selected entity."""
+        if not self.selected_entity_id:
+            return None
+
+        model_map = {
+            "characters": self.models.characters,
+            "locations": self.models.locations,
+            "materials": self.models.materials,
+            "creatures": self.models.creatures,
+            "factions": self.models.factions,
+            "concepts": self.models.concepts,
+            "events": self.models.events,
+        }
+
+        model = model_map.get(self.current_entity_type)
+        if model:
+            return model.get(self.selected_entity_id)
+        return None
+
+    def action_show_timeline(self):
+        """Show timeline view."""
+        self.notify("Timeline view - Coming in future update!", severity="information")
+
+    def action_show_relationships(self):
+        """Show relationships view."""
+        if not self.selected_entity_id:
+            self.notify("Select an entity to view relationships", severity="warning")
+            return
+
+        try:
+            relationships = self.models.relationships.get_for_entity(
+                self.current_entity_type,
+                self.selected_entity_id
+            )
+            self.notify(f"Found {len(relationships)} relationships", severity="information")
+        except Exception as e:
+            self.notify(f"Error loading relationships: {str(e)}", severity="error")
+
+    def action_show_version_history(self):
+        """Show version history."""
+        if not self.selected_entity_id:
+            self.notify("Select an entity to view history", severity="warning")
+            return
+
+        try:
+            history = self.models.version_history.get_history(
+                self.current_entity_type,
+                self.selected_entity_id
+            )
+            self.notify(f"Found {len(history)} versions", severity="information")
+        except Exception as e:
+            self.notify(f"Error loading history: {str(e)}", severity="error")
+
+    def action_show_settings(self):
+        """Show settings screen."""
+        self.notify("Settings - Coming in future update!", severity="information")
+
     def action_show_help(self):
         """Show help dialog."""
-        help_text = """
-KEYBOARD SHORTCUTS:
-
-Ctrl+N  - Create new entity
-Ctrl+E  - Edit selected entity
-Ctrl+S  - Save changes
-Ctrl+G  - Generate name
-Ctrl+Q  - Quit application
-?       - Show this help
-
-NAVIGATION:
-
-Tab     - Switch between panels
-Arrows  - Navigate lists
-Enter   - Select item
-        """
-        self.notify(help_text)
+        try:
+            self.push_screen(HelpModal())
+        except Exception as e:
+            self.notify(f"Error opening help: {str(e)}", severity="error")
 
     def action_quit(self):
         """Quit the application."""

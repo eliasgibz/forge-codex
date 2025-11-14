@@ -324,6 +324,642 @@ class CulturalRule(BaseModel):
         return None
 
 
+class Location(BaseModel):
+    """Location entity CRUD operations."""
+
+    def create(self, data: Dict[str, Any]) -> int:
+        """Create a new location."""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            INSERT INTO locations (
+                name, location_type, region, parent_location_id, population,
+                cultural_origin_id, status, tags, description, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            data.get('name'),
+            data.get('location_type'),
+            data.get('region'),
+            data.get('parent_location_id'),
+            data.get('population'),
+            data.get('cultural_origin_id'),
+            data.get('status', 'draft'),
+            data.get('tags', ''),
+            data.get('description', ''),
+            data.get('notes', '')
+        ))
+        self.conn.commit()
+        return cursor.lastrowid
+
+    def get(self, location_id: int) -> Optional[Dict[str, Any]]:
+        """Get location by ID."""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM locations WHERE id = ?", (location_id,))
+        row = cursor.fetchone()
+        return self._row_to_dict(row) if row else None
+
+    def get_all(self, status_filter: str = None, search_query: str = None) -> List[Dict[str, Any]]:
+        """Get all locations with optional filters."""
+        cursor = self.conn.cursor()
+        query = "SELECT * FROM locations WHERE 1=1"
+        params = []
+
+        if status_filter and status_filter != 'all':
+            query += " AND status = ?"
+            params.append(status_filter)
+
+        if search_query:
+            query += " AND (name LIKE ? OR tags LIKE ? OR description LIKE ?)"
+            search_term = f"%{search_query}%"
+            params.extend([search_term, search_term, search_term])
+
+        query += " ORDER BY updated_at DESC"
+        cursor.execute(query, params)
+        return [self._row_to_dict(row) for row in cursor.fetchall()]
+
+    def update(self, location_id: int, data: Dict[str, Any]) -> bool:
+        """Update location."""
+        cursor = self.conn.cursor()
+        fields = []
+        values = []
+
+        allowed_fields = [
+            'name', 'location_type', 'region', 'parent_location_id', 'population',
+            'cultural_origin_id', 'status', 'tags', 'description', 'notes'
+        ]
+
+        for field in allowed_fields:
+            if field in data:
+                fields.append(f"{field} = ?")
+                values.append(data[field])
+
+        if not fields:
+            return False
+
+        fields.append("updated_at = ?")
+        values.append(datetime.now().isoformat())
+        values.append(location_id)
+
+        query = f"UPDATE locations SET {', '.join(fields)} WHERE id = ?"
+        cursor.execute(query, values)
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+    def delete(self, location_id: int) -> bool:
+        """Delete location."""
+        cursor = self.conn.cursor()
+        cursor.execute("DELETE FROM locations WHERE id = ?", (location_id,))
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+
+class Material(BaseModel):
+    """Material entity CRUD operations."""
+
+    def create(self, data: Dict[str, Any]) -> int:
+        """Create a new material."""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            INSERT INTO materials (
+                name, material_type, rarity, origin_location_id, cultural_origin_id,
+                properties, uses, status, tags, description, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            data.get('name'),
+            data.get('material_type'),
+            data.get('rarity', 'common'),
+            data.get('origin_location_id'),
+            data.get('cultural_origin_id'),
+            data.get('properties', ''),
+            data.get('uses', ''),
+            data.get('status', 'draft'),
+            data.get('tags', ''),
+            data.get('description', ''),
+            data.get('notes', '')
+        ))
+        self.conn.commit()
+        return cursor.lastrowid
+
+    def get(self, material_id: int) -> Optional[Dict[str, Any]]:
+        """Get material by ID."""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM materials WHERE id = ?", (material_id,))
+        row = cursor.fetchone()
+        return self._row_to_dict(row) if row else None
+
+    def get_all(self, status_filter: str = None, search_query: str = None) -> List[Dict[str, Any]]:
+        """Get all materials with optional filters."""
+        cursor = self.conn.cursor()
+        query = "SELECT * FROM materials WHERE 1=1"
+        params = []
+
+        if status_filter and status_filter != 'all':
+            query += " AND status = ?"
+            params.append(status_filter)
+
+        if search_query:
+            query += " AND (name LIKE ? OR tags LIKE ? OR description LIKE ?)"
+            search_term = f"%{search_query}%"
+            params.extend([search_term, search_term, search_term])
+
+        query += " ORDER BY updated_at DESC"
+        cursor.execute(query, params)
+        return [self._row_to_dict(row) for row in cursor.fetchall()]
+
+    def update(self, material_id: int, data: Dict[str, Any]) -> bool:
+        """Update material."""
+        cursor = self.conn.cursor()
+        fields = []
+        values = []
+
+        allowed_fields = [
+            'name', 'material_type', 'rarity', 'origin_location_id', 'cultural_origin_id',
+            'properties', 'uses', 'status', 'tags', 'description', 'notes'
+        ]
+
+        for field in allowed_fields:
+            if field in data:
+                fields.append(f"{field} = ?")
+                values.append(data[field])
+
+        if not fields:
+            return False
+
+        fields.append("updated_at = ?")
+        values.append(datetime.now().isoformat())
+        values.append(material_id)
+
+        query = f"UPDATE materials SET {', '.join(fields)} WHERE id = ?"
+        cursor.execute(query, values)
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+    def delete(self, material_id: int) -> bool:
+        """Delete material."""
+        cursor = self.conn.cursor()
+        cursor.execute("DELETE FROM materials WHERE id = ?", (material_id,))
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+
+class Creature(BaseModel):
+    """Creature entity CRUD operations."""
+
+    def create(self, data: Dict[str, Any]) -> int:
+        """Create a new creature."""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            INSERT INTO creatures (
+                name, creature_type, habitat_id, threat_level, cultural_origin_id,
+                abilities, weaknesses, status, tags, description, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            data.get('name'),
+            data.get('creature_type'),
+            data.get('habitat_id'),
+            data.get('threat_level', 1),
+            data.get('cultural_origin_id'),
+            data.get('abilities', ''),
+            data.get('weaknesses', ''),
+            data.get('status', 'draft'),
+            data.get('tags', ''),
+            data.get('description', ''),
+            data.get('notes', '')
+        ))
+        self.conn.commit()
+        return cursor.lastrowid
+
+    def get(self, creature_id: int) -> Optional[Dict[str, Any]]:
+        """Get creature by ID."""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM creatures WHERE id = ?", (creature_id,))
+        row = cursor.fetchone()
+        return self._row_to_dict(row) if row else None
+
+    def get_all(self, status_filter: str = None, search_query: str = None) -> List[Dict[str, Any]]:
+        """Get all creatures with optional filters."""
+        cursor = self.conn.cursor()
+        query = "SELECT * FROM creatures WHERE 1=1"
+        params = []
+
+        if status_filter and status_filter != 'all':
+            query += " AND status = ?"
+            params.append(status_filter)
+
+        if search_query:
+            query += " AND (name LIKE ? OR tags LIKE ? OR description LIKE ?)"
+            search_term = f"%{search_query}%"
+            params.extend([search_term, search_term, search_term])
+
+        query += " ORDER BY updated_at DESC"
+        cursor.execute(query, params)
+        return [self._row_to_dict(row) for row in cursor.fetchall()]
+
+    def update(self, creature_id: int, data: Dict[str, Any]) -> bool:
+        """Update creature."""
+        cursor = self.conn.cursor()
+        fields = []
+        values = []
+
+        allowed_fields = [
+            'name', 'creature_type', 'habitat_id', 'threat_level', 'cultural_origin_id',
+            'abilities', 'weaknesses', 'status', 'tags', 'description', 'notes'
+        ]
+
+        for field in allowed_fields:
+            if field in data:
+                fields.append(f"{field} = ?")
+                values.append(data[field])
+
+        if not fields:
+            return False
+
+        fields.append("updated_at = ?")
+        values.append(datetime.now().isoformat())
+        values.append(creature_id)
+
+        query = f"UPDATE creatures SET {', '.join(fields)} WHERE id = ?"
+        cursor.execute(query, values)
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+    def delete(self, creature_id: int) -> bool:
+        """Delete creature."""
+        cursor = self.conn.cursor()
+        cursor.execute("DELETE FROM creatures WHERE id = ?", (creature_id,))
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+
+class Faction(BaseModel):
+    """Faction entity CRUD operations."""
+
+    def create(self, data: Dict[str, Any]) -> int:
+        """Create a new faction."""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            INSERT INTO factions (
+                name, faction_type, leader_id, headquarters_id, cultural_origin_id,
+                goals, resources, member_count, status, tags, description, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            data.get('name'),
+            data.get('faction_type'),
+            data.get('leader_id'),
+            data.get('headquarters_id'),
+            data.get('cultural_origin_id'),
+            data.get('goals', ''),
+            data.get('resources', ''),
+            data.get('member_count', 0),
+            data.get('status', 'draft'),
+            data.get('tags', ''),
+            data.get('description', ''),
+            data.get('notes', '')
+        ))
+        self.conn.commit()
+        return cursor.lastrowid
+
+    def get(self, faction_id: int) -> Optional[Dict[str, Any]]:
+        """Get faction by ID."""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM factions WHERE id = ?", (faction_id,))
+        row = cursor.fetchone()
+        return self._row_to_dict(row) if row else None
+
+    def get_all(self, status_filter: str = None, search_query: str = None) -> List[Dict[str, Any]]:
+        """Get all factions with optional filters."""
+        cursor = self.conn.cursor()
+        query = "SELECT * FROM factions WHERE 1=1"
+        params = []
+
+        if status_filter and status_filter != 'all':
+            query += " AND status = ?"
+            params.append(status_filter)
+
+        if search_query:
+            query += " AND (name LIKE ? OR tags LIKE ? OR description LIKE ?)"
+            search_term = f"%{search_query}%"
+            params.extend([search_term, search_term, search_term])
+
+        query += " ORDER BY updated_at DESC"
+        cursor.execute(query, params)
+        return [self._row_to_dict(row) for row in cursor.fetchall()]
+
+    def update(self, faction_id: int, data: Dict[str, Any]) -> bool:
+        """Update faction."""
+        cursor = self.conn.cursor()
+        fields = []
+        values = []
+
+        allowed_fields = [
+            'name', 'faction_type', 'leader_id', 'headquarters_id', 'cultural_origin_id',
+            'goals', 'resources', 'member_count', 'status', 'tags', 'description', 'notes'
+        ]
+
+        for field in allowed_fields:
+            if field in data:
+                fields.append(f"{field} = ?")
+                values.append(data[field])
+
+        if not fields:
+            return False
+
+        fields.append("updated_at = ?")
+        values.append(datetime.now().isoformat())
+        values.append(faction_id)
+
+        query = f"UPDATE factions SET {', '.join(fields)} WHERE id = ?"
+        cursor.execute(query, values)
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+    def delete(self, faction_id: int) -> bool:
+        """Delete faction."""
+        cursor = self.conn.cursor()
+        cursor.execute("DELETE FROM factions WHERE id = ?", (faction_id,))
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+
+class Concept(BaseModel):
+    """Concept entity CRUD operations."""
+
+    def create(self, data: Dict[str, Any]) -> int:
+        """Create a new concept."""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            INSERT INTO concepts (
+                name, concept_type, related_category_id, cultural_origin_id,
+                manifestation, rules, status, tags, description, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            data.get('name'),
+            data.get('concept_type'),
+            data.get('related_category_id'),
+            data.get('cultural_origin_id'),
+            data.get('manifestation', ''),
+            data.get('rules', ''),
+            data.get('status', 'draft'),
+            data.get('tags', ''),
+            data.get('description', ''),
+            data.get('notes', '')
+        ))
+        self.conn.commit()
+        return cursor.lastrowid
+
+    def get(self, concept_id: int) -> Optional[Dict[str, Any]]:
+        """Get concept by ID."""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM concepts WHERE id = ?", (concept_id,))
+        row = cursor.fetchone()
+        return self._row_to_dict(row) if row else None
+
+    def get_all(self, status_filter: str = None, search_query: str = None) -> List[Dict[str, Any]]:
+        """Get all concepts with optional filters."""
+        cursor = self.conn.cursor()
+        query = "SELECT * FROM concepts WHERE 1=1"
+        params = []
+
+        if status_filter and status_filter != 'all':
+            query += " AND status = ?"
+            params.append(status_filter)
+
+        if search_query:
+            query += " AND (name LIKE ? OR tags LIKE ? OR description LIKE ?)"
+            search_term = f"%{search_query}%"
+            params.extend([search_term, search_term, search_term])
+
+        query += " ORDER BY updated_at DESC"
+        cursor.execute(query, params)
+        return [self._row_to_dict(row) for row in cursor.fetchall()]
+
+    def update(self, concept_id: int, data: Dict[str, Any]) -> bool:
+        """Update concept."""
+        cursor = self.conn.cursor()
+        fields = []
+        values = []
+
+        allowed_fields = [
+            'name', 'concept_type', 'related_category_id', 'cultural_origin_id',
+            'manifestation', 'rules', 'status', 'tags', 'description', 'notes'
+        ]
+
+        for field in allowed_fields:
+            if field in data:
+                fields.append(f"{field} = ?")
+                values.append(data[field])
+
+        if not fields:
+            return False
+
+        fields.append("updated_at = ?")
+        values.append(datetime.now().isoformat())
+        values.append(concept_id)
+
+        query = f"UPDATE concepts SET {', '.join(fields)} WHERE id = ?"
+        cursor.execute(query, values)
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+    def delete(self, concept_id: int) -> bool:
+        """Delete concept."""
+        cursor = self.conn.cursor()
+        cursor.execute("DELETE FROM concepts WHERE id = ?", (concept_id,))
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+
+class Event(BaseModel):
+    """Event entity CRUD operations."""
+
+    def create(self, data: Dict[str, Any]) -> int:
+        """Create a new event."""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            INSERT INTO events (
+                name, event_type, date, location_id, participants, outcome,
+                cultural_origin_id, status, tags, description, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            data.get('name'),
+            data.get('event_type'),
+            data.get('date', ''),
+            data.get('location_id'),
+            data.get('participants', ''),
+            data.get('outcome', ''),
+            data.get('cultural_origin_id'),
+            data.get('status', 'draft'),
+            data.get('tags', ''),
+            data.get('description', ''),
+            data.get('notes', '')
+        ))
+        self.conn.commit()
+        return cursor.lastrowid
+
+    def get(self, event_id: int) -> Optional[Dict[str, Any]]:
+        """Get event by ID."""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT * FROM events WHERE id = ?", (event_id,))
+        row = cursor.fetchone()
+        return self._row_to_dict(row) if row else None
+
+    def get_all(self, status_filter: str = None, search_query: str = None) -> List[Dict[str, Any]]:
+        """Get all events with optional filters."""
+        cursor = self.conn.cursor()
+        query = "SELECT * FROM events WHERE 1=1"
+        params = []
+
+        if status_filter and status_filter != 'all':
+            query += " AND status = ?"
+            params.append(status_filter)
+
+        if search_query:
+            query += " AND (name LIKE ? OR tags LIKE ? OR description LIKE ?)"
+            search_term = f"%{search_query}%"
+            params.extend([search_term, search_term, search_term])
+
+        query += " ORDER BY date DESC, updated_at DESC"
+        cursor.execute(query, params)
+        return [self._row_to_dict(row) for row in cursor.fetchall()]
+
+    def update(self, event_id: int, data: Dict[str, Any]) -> bool:
+        """Update event."""
+        cursor = self.conn.cursor()
+        fields = []
+        values = []
+
+        allowed_fields = [
+            'name', 'event_type', 'date', 'location_id', 'participants', 'outcome',
+            'cultural_origin_id', 'status', 'tags', 'description', 'notes'
+        ]
+
+        for field in allowed_fields:
+            if field in data:
+                fields.append(f"{field} = ?")
+                values.append(data[field])
+
+        if not fields:
+            return False
+
+        fields.append("updated_at = ?")
+        values.append(datetime.now().isoformat())
+        values.append(event_id)
+
+        query = f"UPDATE events SET {', '.join(fields)} WHERE id = ?"
+        cursor.execute(query, values)
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+    def delete(self, event_id: int) -> bool:
+        """Delete event."""
+        cursor = self.conn.cursor()
+        cursor.execute("DELETE FROM events WHERE id = ?", (event_id,))
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+
+class Relationship(BaseModel):
+    """Relationship CRUD operations."""
+
+    def create(self, data: Dict[str, Any]) -> int:
+        """Create a new relationship."""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            INSERT INTO relationships (
+                entity_type_from, entity_id_from, entity_type_to, entity_id_to,
+                relationship_type, description, strength
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            data.get('entity_type_from'),
+            data.get('entity_id_from'),
+            data.get('entity_type_to'),
+            data.get('entity_id_to'),
+            data.get('relationship_type'),
+            data.get('description', ''),
+            data.get('strength', 5)
+        ))
+        self.conn.commit()
+        return cursor.lastrowid
+
+    def get_for_entity(self, entity_type: str, entity_id: int) -> List[Dict[str, Any]]:
+        """Get all relationships for an entity."""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            SELECT * FROM relationships
+            WHERE (entity_type_from = ? AND entity_id_from = ?)
+               OR (entity_type_to = ? AND entity_id_to = ?)
+            ORDER BY updated_at DESC
+        """, (entity_type, entity_id, entity_type, entity_id))
+        return [self._row_to_dict(row) for row in cursor.fetchall()]
+
+    def delete(self, relationship_id: int) -> bool:
+        """Delete relationship."""
+        cursor = self.conn.cursor()
+        cursor.execute("DELETE FROM relationships WHERE id = ?", (relationship_id,))
+        self.conn.commit()
+        return cursor.rowcount > 0
+
+
+class VersionHistory(BaseModel):
+    """Version history CRUD operations."""
+
+    def create_snapshot(self, entity_type: str, entity_id: int, snapshot_data: Dict[str, Any], change_description: str = "") -> int:
+        """Create a version snapshot."""
+        cursor = self.conn.cursor()
+
+        # Get current version number
+        cursor.execute("""
+            SELECT MAX(version_number) FROM version_history
+            WHERE entity_type = ? AND entity_id = ?
+        """, (entity_type, entity_id))
+        result = cursor.fetchone()
+        next_version = (result[0] or 0) + 1
+
+        # Create snapshot
+        cursor.execute("""
+            INSERT INTO version_history (
+                entity_type, entity_id, version_number, snapshot_data, change_description
+            ) VALUES (?, ?, ?, ?, ?)
+        """, (
+            entity_type,
+            entity_id,
+            next_version,
+            json.dumps(snapshot_data),
+            change_description
+        ))
+        self.conn.commit()
+        return cursor.lastrowid
+
+    def get_history(self, entity_type: str, entity_id: int) -> List[Dict[str, Any]]:
+        """Get version history for an entity."""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            SELECT * FROM version_history
+            WHERE entity_type = ? AND entity_id = ?
+            ORDER BY version_number DESC
+        """, (entity_type, entity_id))
+
+        history = []
+        for row in cursor.fetchall():
+            item = self._row_to_dict(row)
+            item['snapshot_data'] = self._parse_json_field(item['snapshot_data'], {})
+            history.append(item)
+        return history
+
+    def get_version(self, entity_type: str, entity_id: int, version_number: int) -> Optional[Dict[str, Any]]:
+        """Get a specific version."""
+        cursor = self.conn.cursor()
+        cursor.execute("""
+            SELECT * FROM version_history
+            WHERE entity_type = ? AND entity_id = ? AND version_number = ?
+        """, (entity_type, entity_id, version_number))
+        row = cursor.fetchone()
+        if row:
+            version = self._row_to_dict(row)
+            version['snapshot_data'] = self._parse_json_field(version['snapshot_data'], {})
+            return version
+        return None
+
+
 class DatabaseModels:
     """Convenience class to access all models."""
 
@@ -333,3 +969,11 @@ class DatabaseModels:
         self.categories = Category(db_connection)
         self.boons = Boon(db_connection)
         self.cultural_rules = CulturalRule(db_connection)
+        self.locations = Location(db_connection)
+        self.materials = Material(db_connection)
+        self.creatures = Creature(db_connection)
+        self.factions = Faction(db_connection)
+        self.concepts = Concept(db_connection)
+        self.events = Event(db_connection)
+        self.relationships = Relationship(db_connection)
+        self.version_history = VersionHistory(db_connection)

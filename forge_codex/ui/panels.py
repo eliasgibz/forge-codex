@@ -31,6 +31,13 @@ class EntityListPanel(Container):
             yield Select(
                 options=[
                     ("Characters", "characters"),
+                    ("Locations", "locations"),
+                    ("Materials", "materials"),
+                    ("Creatures", "creatures"),
+                    ("Factions", "factions"),
+                    ("Concepts", "concepts"),
+                    ("Events", "events"),
+                    ("---", "separator1"),
                     ("Categories", "categories"),
                     ("Boons", "boons"),
                     ("Cultural Rules", "cultural_rules")
