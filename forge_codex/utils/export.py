@@ -8,29 +8,37 @@ from typing import Dict, List, Any
 from datetime import datetime
 
 
+def _normalize_entity_type(entity_type: str) -> str:
+    """Convert plural entity type to singular for comparisons."""
+    return entity_type.rstrip('s') if entity_type.endswith('s') else entity_type
+
+
 def export_entity_to_markdown(entity: Dict[str, Any], entity_type: str) -> str:
     """
     Export a single entity to Markdown format.
 
     Args:
         entity: Entity dictionary
-        entity_type: Type of entity
+        entity_type: Type of entity (singular or plural)
 
     Returns:
         Markdown string
     """
+    # Normalize entity type to singular for comparisons
+    entity_type_normalized = _normalize_entity_type(entity_type)
+
     md = f"# {entity.get('name', 'Unnamed')}\n\n"
     md += f"**Type**: {entity_type.capitalize()}\n"
     md += f"**Status**: {entity.get('status', 'draft').capitalize()}\n\n"
 
     # Add entity-specific fields
-    if entity_type == "character":
+    if entity_type_normalized == "character":
         if entity.get('peak_level'):
             md += f"**Peak Level**: {entity['peak_level']}\n"
         if entity.get('soul_core_level'):
             md += f"**Soul Core**: {entity['soul_core_level']}\n"
 
-    elif entity_type == "location":
+    elif entity_type_normalized == "location":
         if entity.get('location_type'):
             md += f"**Type**: {entity['location_type']}\n"
         if entity.get('region'):
@@ -38,25 +46,25 @@ def export_entity_to_markdown(entity: Dict[str, Any], entity_type: str) -> str:
         if entity.get('population'):
             md += f"**Population**: {entity['population']}\n"
 
-    elif entity_type == "material":
+    elif entity_type_normalized == "material":
         if entity.get('material_type'):
             md += f"**Type**: {entity['material_type']}\n"
         if entity.get('rarity'):
             md += f"**Rarity**: {entity['rarity'].capitalize()}\n"
 
-    elif entity_type == "creature":
+    elif entity_type_normalized == "creature":
         if entity.get('creature_type'):
             md += f"**Type**: {entity['creature_type']}\n"
         if entity.get('threat_level'):
             md += f"**Threat Level**: {entity['threat_level']}/10\n"
 
-    elif entity_type == "faction":
+    elif entity_type_normalized == "faction":
         if entity.get('faction_type'):
             md += f"**Type**: {entity['faction_type']}\n"
         if entity.get('member_count'):
             md += f"**Members**: {entity['member_count']}\n"
 
-    elif entity_type == "event":
+    elif entity_type_normalized == "event":
         if entity.get('event_type'):
             md += f"**Type**: {entity['event_type']}\n"
         if entity.get('date'):
@@ -111,11 +119,14 @@ def export_entity_to_html(entity: Dict[str, Any], entity_type: str) -> str:
 
     Args:
         entity: Entity dictionary
-        entity_type: Type of entity
+        entity_type: Type of entity (singular or plural)
 
     Returns:
         HTML string
     """
+    # Normalize entity type to singular for comparisons
+    entity_type_normalized = _normalize_entity_type(entity_type)
+
     html = f"""
 <!DOCTYPE html>
 <html>
@@ -143,7 +154,7 @@ def export_entity_to_html(entity: Dict[str, Any], entity_type: str) -> str:
 """
 
     # Add entity-specific fields
-    if entity_type == "character":
+    if entity_type_normalized == "character":
         if entity.get('peak_level') or entity.get('soul_core_level'):
             html += "<p>"
             if entity.get('peak_level'):

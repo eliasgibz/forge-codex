@@ -58,13 +58,13 @@ class NameGeneratorModal(ModalScreen):
             # Entity type selector (allow users to change it)
             yield Label("Entity Type:")
             entity_type_options = [
-                ("Character", "character"),
-                ("Location", "location"),
-                ("Material", "material"),
-                ("Creature", "creature"),
-                ("Faction", "faction"),
-                ("Concept", "concept"),
-                ("Event", "event"),
+                ("Characters", "characters"),
+                ("Locations", "locations"),
+                ("Materials", "materials"),
+                ("Creatures", "creatures"),
+                ("Factions", "factions"),
+                ("Concepts", "concepts"),
+                ("Events", "events"),
             ]
             yield Select(options=entity_type_options, value=self.entity_type, id="entity_type_select")
 
@@ -128,8 +128,11 @@ class NameGeneratorModal(ModalScreen):
             if not rule:
                 return
 
+            # Convert plural to singular for the name generator
+            entity_type_singular = self.entity_type.rstrip('s') if self.entity_type.endswith('s') else self.entity_type
+
             # Generate names using the appropriate generator for the entity type
-            self.generated_names = generate_multiple_names_for_entity(rule, self.entity_type, count=5)
+            self.generated_names = generate_multiple_names_for_entity(rule, entity_type_singular, count=5)
 
             # Display options - completely clear and rebuild to avoid duplicate ID errors
             options_container = self.query_one("#name_options_container", Vertical)
@@ -305,7 +308,7 @@ class NewCharacterModal(ModalScreen):
         elif event.button.id == "gen_name_button":
             # Open name generator
             self.app.push_screen(
-                NameGeneratorModal(self.cultural_rules, "character"),
+                NameGeneratorModal(self.cultural_rules, "characters"),
                 self._handle_generated_name
             )
 
