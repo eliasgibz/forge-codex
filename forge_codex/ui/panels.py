@@ -39,8 +39,7 @@ class EntityListPanel(Container):
                     ("Events", "events"),
                     ("---", "separator1"),
                     ("Categories", "categories"),
-                    ("Boons", "boons"),
-                    ("Cultural Rules", "cultural_rules")
+                    ("Boons", "boons")
                 ],
                 value="characters",
                 id="entity_type_select"
@@ -69,6 +68,7 @@ class EntityListPanel(Container):
                 yield Button("Delete", variant="error", id="delete_button")
 
             yield Button("Generate Name", variant="success", id="generate_name_button")
+            yield Button("Manage Cultural Rules", id="manage_cultural_rules_button")
 
     def update_entity_list(self, entities: List[Dict]):
         """Update the displayed entity list."""
