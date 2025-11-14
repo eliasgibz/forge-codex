@@ -253,7 +253,8 @@ class EntityDetailPanel(Container):
         """Show empty state."""
         detail_scroll = self.query_one("#detail_scroll", ScrollableContainer)
         detail_scroll.remove_children()
-        detail_scroll.mount(Static("Select an entity to view details", id="detail_content"))
+        # CRITICAL: No ID here to prevent duplicate ID errors when called multiple times
+        detail_scroll.mount(Static("Select an entity to view details"))
 
         self.query_one("#edit_button").disabled = True
         self.query_one("#save_button").disabled = True
