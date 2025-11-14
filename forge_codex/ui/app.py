@@ -3,7 +3,8 @@ Main Textual application for Forge Codex.
 """
 
 from textual.app import App, ComposeResult
-from textual.widgets import Header, Footer, Static
+# CRITICAL: Select must be imported - used in on_select_changed method (line 160)
+from textual.widgets import Header, Footer, Static, Select, Input
 from textual.containers import Container, Horizontal
 from textual.binding import Binding
 from textual.reactive import reactive
@@ -160,12 +161,19 @@ class ForgeCodexApp(App):
     def on_select_changed(self, event: Select.Changed) -> None:
         """Handle select dropdown changes."""
         if event.select.id == "entity_type_select":
-            # Entity type changed
+            # Entity type changed - map all valid entity types
+            # CRITICAL: All entity types from Select widget must be mapped here
             type_map = {
                 "characters": "characters",
+                "locations": "locations",
+                "materials": "materials",
+                "creatures": "creatures",
+                "factions": "factions",
+                "concepts": "concepts",
+                "events": "events",
                 "categories": "categories",
                 "boons": "boons",
-                "cultural_rules": "cultural_rules"
+                "separator1": "characters"  # Fallback for separator
             }
             self.current_entity_type = type_map.get(event.value, "characters")
             self.selected_entity_id = None
