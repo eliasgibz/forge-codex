@@ -422,3 +422,57 @@ def generate_name_for_entity_type(cultural_rules: Dict, entity_type: str, **kwar
 
     generator = generators.get(entity_type, lambda: "Unnamed")
     return generator()
+
+
+def generate_multiple_names_for_entity(cultural_rules: Dict, entity_type: str, count: int = 5, **kwargs) -> List[Tuple[str, str]]:
+    """
+    Generate multiple name options for any entity type.
+
+    Args:
+        cultural_rules: Cultural rule set dict
+        entity_type: Type of entity ('character', 'location', 'material', 'creature', 'faction', 'concept', 'event')
+        count: Number of names to generate
+        **kwargs: Additional parameters for specific generators
+
+    Returns:
+        List of (name, method) tuples
+    """
+    # For characters, use the existing detailed function
+    if entity_type == 'character':
+        return generate_multiple_character_names(cultural_rules, count)
+
+    names = []
+    seen = set()
+
+    # Map entity types to their generation methods
+    entity_type_labels = {
+        'location': 'Location pattern',
+        'material': 'Material pattern',
+        'creature': 'Creature pattern',
+        'faction': 'Faction pattern',
+        'concept': 'Concept pattern',
+        'event': 'Event pattern',
+    }
+
+    method_label = entity_type_labels.get(entity_type, 'Generated')
+
+    # Generate unique names
+    max_attempts = count * 3
+    attempts = 0
+
+    while len(names) < count and attempts < max_attempts:
+        attempts += 1
+        name = generate_name_for_entity_type(cultural_rules, entity_type, **kwargs)
+
+        if name not in seen:
+            names.append((name, method_label))
+            seen.add(name)
+
+    # If we didn't get enough unique names, pad with variations
+    while len(names) < count:
+        name = generate_name_for_entity_type(cultural_rules, entity_type, **kwargs)
+        names.append((name, method_label))
+        if len(names) >= count:
+            break
+
+    return names[:count]

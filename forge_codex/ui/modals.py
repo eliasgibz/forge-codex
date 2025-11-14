@@ -44,7 +44,9 @@ class NameGeneratorModal(ModalScreen):
 
     def compose(self) -> ComposeResult:
         """Compose the name generator modal."""
-        with Container(id="name_gen_dialog"):
+        from textual.containers import ScrollableContainer
+
+        with ScrollableContainer(id="name_gen_dialog"):
             yield Label("Generate Name", markup=True)
             yield Static("")  # Spacer
 
@@ -53,9 +55,18 @@ class NameGeneratorModal(ModalScreen):
             rule_options = [(rule['name'], rule['id']) for rule in self.cultural_rules]
             yield Select(options=rule_options, id="cultural_rule_select")
 
-            # Entity type (if needed for different generation)
+            # Entity type selector (allow users to change it)
             yield Label("Entity Type:")
-            yield Static(self.entity_type.capitalize())
+            entity_type_options = [
+                ("Character", "character"),
+                ("Location", "location"),
+                ("Material", "material"),
+                ("Creature", "creature"),
+                ("Faction", "faction"),
+                ("Concept", "concept"),
+                ("Event", "event"),
+            ]
+            yield Select(options=entity_type_options, value=self.entity_type, id="entity_type_select")
 
             yield Static("")  # Spacer
 
@@ -91,14 +102,25 @@ class NameGeneratorModal(ModalScreen):
         elif event.button.id == "cancel_button":
             self.dismiss(None)
 
+    def on_select_changed(self, event: Select.Changed) -> None:
+        """Handle entity type selector changes."""
+        if event.select.id == "entity_type_select":
+            self.entity_type = event.value
+            # Auto-regenerate names when entity type changes
+            self.generate_names()
+
     def generate_names(self):
         """Generate name options."""
-        from ..name_generation.generators import generate_multiple_character_names
+        from ..name_generation.generators import generate_multiple_names_for_entity
 
         try:
             # Get selected cultural rule
             rule_select = self.query_one("#cultural_rule_select", Select)
             rule_id = rule_select.value
+
+            # Get selected entity type
+            entity_type_select = self.query_one("#entity_type_select", Select)
+            self.entity_type = entity_type_select.value
 
             # Find the rule
             rule = next((r for r in self.cultural_rules if r['id'] == rule_id), None)
@@ -106,18 +128,25 @@ class NameGeneratorModal(ModalScreen):
             if not rule:
                 return
 
-            # Generate names
-            self.generated_names = generate_multiple_character_names(rule, count=5)
+            # Generate names using the appropriate generator for the entity type
+            self.generated_names = generate_multiple_names_for_entity(rule, self.entity_type, count=5)
 
-            # Display options
+            # Display options - completely clear and rebuild to avoid duplicate ID errors
             options_container = self.query_one("#name_options_container", Vertical)
-            options_container.remove_children()
+
+            # Remove all children to prevent duplicate ID errors
+            for child in list(options_container.children):
+                child.remove()
+
+            # Mount new buttons with unique IDs based on timestamp to avoid conflicts
+            import time
+            timestamp = int(time.time() * 1000000)  # Microseconds for uniqueness
 
             for i, (name, method) in enumerate(self.generated_names):
-                # Create clickable button for each name
+                # Create clickable button for each name with timestamp-based unique ID
                 button = Button(
                     f"○ {name}  ({method})",
-                    id=f"name_option_{i}",
+                    id=f"name_option_{timestamp}_{i}",
                     classes="name_option"
                 )
                 options_container.mount(button)
@@ -129,21 +158,31 @@ class NameGeneratorModal(ModalScreen):
         """Handle name option selection."""
         button_id = event.button.id
         if button_id and button_id.startswith("name_option_"):
-            index = int(button_id.split("_")[-1])
-            if 0 <= index < len(self.generated_names):
-                name, _ = self.generated_names[index]
+            # Extract index from timestamp-based ID (format: name_option_TIMESTAMP_INDEX)
+            parts = button_id.split("_")
+            if len(parts) >= 3:
+                try:
+                    index = int(parts[-1])
+                    if 0 <= index < len(self.generated_names):
+                        name, _ = self.generated_names[index]
 
-                # Update selected input
-                selected_input = self.query_one("#selected_name_input", Input)
-                selected_input.value = name
+                        # Update selected input
+                        selected_input = self.query_one("#selected_name_input", Input)
+                        selected_input.value = name
 
-                # Update button labels to show selection
-                for i, child in enumerate(self.query_one("#name_options_container").children):
-                    if isinstance(child, Button):
-                        child_index = int(child.id.split("_")[-1])
-                        name_at_index, method = self.generated_names[child_index]
-                        marker = "●" if child_index == index else "○"
-                        child.label = f"{marker} {name_at_index}  ({method})"
+                        # Update button labels to show selection
+                        for i, child in enumerate(self.query_one("#name_options_container").children):
+                            if isinstance(child, Button) and child.id.startswith("name_option_"):
+                                # Extract index from this child's ID
+                                child_parts = child.id.split("_")
+                                if len(child_parts) >= 3:
+                                    child_index = int(child_parts[-1])
+                                    if 0 <= child_index < len(self.generated_names):
+                                        name_at_index, method = self.generated_names[child_index]
+                                        marker = "●" if child_index == index else "○"
+                                        child.label = f"{marker} {name_at_index}  ({method})"
+                except (ValueError, IndexError):
+                    pass
 
 
 class ConfirmDialog(ModalScreen):
@@ -628,3 +667,326 @@ You can create custom cultural rule sets for unique naming styles.
         """Handle button presses."""
         if event.button.id == "close_button":
             self.dismiss(None)
+
+
+class CulturalRulesManagerModal(ModalScreen):
+    """Modal for managing cultural rule sets."""
+
+    CSS = """
+    CulturalRulesManagerModal {
+        align: center middle;
+    }
+
+    #cultural_rules_dialog {
+        width: 90;
+        height: 90%;
+        border: thick $primary;
+        background: $surface;
+        padding: 1 2;
+    }
+
+    .button-row {
+        margin-top: 1;
+        height: auto;
+    }
+
+    .form-section {
+        margin-top: 1;
+        margin-bottom: 1;
+        border: solid $primary-background;
+        padding: 1;
+    }
+    """
+
+    def __init__(self, db_models, **kwargs):
+        super().__init__(**kwargs)
+        self.db_models = db_models
+        self.cultural_rules = []
+        self.selected_rule = None
+        self.editing_mode = False
+
+    def compose(self) -> ComposeResult:
+        """Compose the cultural rules manager."""
+        with ScrollableContainer(id="cultural_rules_dialog"):
+            yield Label("Cultural Rules Manager", markup=True)
+            yield Static("")  # Spacer
+
+            # List of cultural rules
+            yield Label("Existing Cultural Rules:")
+            yield ListView(id="cultural_rules_list")
+
+            # Management buttons
+            with Horizontal(classes="button-row"):
+                yield Button("New", variant="primary", id="new_rule_button")
+                yield Button("Edit", id="edit_rule_button")
+                yield Button("Duplicate", id="duplicate_rule_button")
+                yield Button("Delete", variant="error", id="delete_rule_button")
+
+            yield Static("")  # Spacer
+
+            # Editor form (shown when creating/editing)
+            yield Container(id="editor_container")
+
+            # Bottom buttons
+            with Horizontal(classes="button-row"):
+                yield Button("Close", variant="primary", id="close_button")
+
+    def on_mount(self):
+        """Load cultural rules when modal opens."""
+        self.refresh_rules_list()
+
+    def refresh_rules_list(self):
+        """Refresh the list of cultural rules."""
+        try:
+            self.cultural_rules = self.db_models.cultural_rules.get_all(active_only=False)
+            rules_list = self.query_one("#cultural_rules_list", ListView)
+            rules_list.clear()
+
+            for rule in self.cultural_rules:
+                active_marker = "●" if rule.get('is_active', 1) else "○"
+                item = ListItem(Label(f"{active_marker} {rule['name']}"))
+                item.rule_id = rule['id']
+                rules_list.append(item)
+
+        except Exception as e:
+            self.app.notify(f"Error loading cultural rules: {str(e)}", severity="error")
+
+    def on_list_view_selected(self, event) -> None:
+        """Handle rule selection."""
+        if event.list_view.id == "cultural_rules_list":
+            selected_item = event.item
+            if hasattr(selected_item, 'rule_id'):
+                rule_id = selected_item.rule_id
+                self.selected_rule = next((r for r in self.cultural_rules if r['id'] == rule_id), None)
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        """Handle button presses."""
+        button_id = event.button.id
+
+        if button_id == "new_rule_button":
+            self.create_new_rule()
+        elif button_id == "edit_rule_button":
+            if self.selected_rule:
+                self.edit_rule(self.selected_rule)
+            else:
+                self.app.notify("Please select a rule to edit", severity="warning")
+        elif button_id == "duplicate_rule_button":
+            if self.selected_rule:
+                self.duplicate_rule(self.selected_rule)
+            else:
+                self.app.notify("Please select a rule to duplicate", severity="warning")
+        elif button_id == "delete_rule_button":
+            if self.selected_rule:
+                self.push_screen(
+                    ConfirmDialog(f"Delete cultural rule '{self.selected_rule['name']}'?"),
+                    self._handle_delete_confirm
+                )
+            else:
+                self.app.notify("Please select a rule to delete", severity="warning")
+        elif button_id == "save_rule_button":
+            self.save_current_rule()
+        elif button_id == "cancel_edit_button":
+            self.hide_editor()
+        elif button_id == "close_button":
+            self.dismiss(True)  # Signal that rules may have been updated
+
+    def create_new_rule(self):
+        """Create a new cultural rule."""
+        new_rule = {
+            'id': None,
+            'name': '',
+            'source_languages': [],
+            'themes': [],
+            'example_names': [],
+            'phonetic_inventory': {
+                'consonants': ['b', 'c', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'm', 'n', 'p', 'r', 's', 't', 'v', 'w', 'z'],
+                'vowels': ['a', 'e', 'i', 'o', 'u']
+            },
+            'syllable_structure': 'CVC',
+            'modification_techniques': {
+                'gemination': True,
+                'metathesis': False,
+                'lenition': False
+            },
+            'naming_conventions': {
+                'character': {'syllables': '2-3', 'suffix': ''}
+            },
+            'is_active': 1
+        }
+        self.show_editor(new_rule, is_new=True)
+
+    def edit_rule(self, rule: Dict):
+        """Edit an existing rule."""
+        self.show_editor(rule, is_new=False)
+
+    def duplicate_rule(self, rule: Dict):
+        """Duplicate an existing rule."""
+        duplicated = rule.copy()
+        duplicated['id'] = None
+        duplicated['name'] = f"{rule['name']} (Copy)"
+        self.show_editor(duplicated, is_new=True)
+
+    def show_editor(self, rule: Dict, is_new: bool):
+        """Show the editor form."""
+        self.editing_mode = True
+        self.selected_rule = rule
+
+        editor_container = self.query_one("#editor_container", Container)
+        editor_container.remove_children()
+
+        # Build editor form
+        form = Vertical(id="editor_form")
+
+        form.mount(Label("Edit Cultural Rule:" if not is_new else "New Cultural Rule:", style="bold cyan"))
+        form.mount(Static(""))
+
+        # Basic info
+        form.mount(Label("Name:"))
+        form.mount(Input(value=rule.get('name', ''), id="rule_name"))
+
+        form.mount(Label("Source Languages (comma-separated):"))
+        languages = ', '.join(rule.get('source_languages', []))
+        form.mount(Input(value=languages, placeholder="e.g., Swahili, Amharic", id="rule_languages"))
+
+        form.mount(Label("Themes (comma-separated):"))
+        themes = ', '.join(rule.get('themes', []))
+        form.mount(Input(value=themes, placeholder="e.g., Iron, Stone, Fire", id="rule_themes"))
+
+        form.mount(Label("Example Names (comma-separated):"))
+        examples = ', '.join(rule.get('example_names', []))
+        form.mount(Input(value=examples, placeholder="e.g., Jabari, Kenzo, Amara", id="rule_examples"))
+
+        # Phonetic inventory
+        form.mount(Label("Consonants (comma-separated):"))
+        phonetic_inv = rule.get('phonetic_inventory', {})
+        consonants = ', '.join(phonetic_inv.get('consonants', []))
+        form.mount(Input(value=consonants, id="rule_consonants"))
+
+        form.mount(Label("Vowels (comma-separated):"))
+        vowels = ', '.join(phonetic_inv.get('vowels', []))
+        form.mount(Input(value=vowels, id="rule_vowels"))
+
+        form.mount(Label("Syllable Structure:"))
+        form.mount(Input(value=rule.get('syllable_structure', 'CVC'), placeholder="e.g., CVC, CVCV", id="rule_syllable"))
+
+        # Active status
+        form.mount(Label("Active:"))
+        form.mount(Select(
+            options=[("Yes", 1), ("No", 0)],
+            value=rule.get('is_active', 1),
+            id="rule_active"
+        ))
+
+        # Save buttons
+        with Horizontal(classes="button-row"):
+            form.mount(Button("Save", variant="success", id="save_rule_button"))
+            form.mount(Button("Cancel", id="cancel_edit_button"))
+
+        editor_container.mount(form)
+
+    def hide_editor(self):
+        """Hide the editor form."""
+        self.editing_mode = False
+        editor_container = self.query_one("#editor_container", Container)
+        editor_container.remove_children()
+
+    def save_current_rule(self):
+        """Save the currently edited rule."""
+        try:
+            import json
+
+            # Gather form data
+            name = self.query_one("#rule_name", Input).value
+            if not name:
+                self.app.notify("Name is required", severity="error")
+                return
+
+            languages = [lang.strip() for lang in self.query_one("#rule_languages", Input).value.split(',') if lang.strip()]
+            themes = [theme.strip() for theme in self.query_one("#rule_themes", Input).value.split(',') if theme.strip()]
+            examples = [ex.strip() for ex in self.query_one("#rule_examples", Input).value.split(',') if ex.strip()]
+            consonants = [c.strip() for c in self.query_one("#rule_consonants", Input).value.split(',') if c.strip()]
+            vowels = [v.strip() for v in self.query_one("#rule_vowels", Input).value.split(',') if v.strip()]
+            syllable_structure = self.query_one("#rule_syllable", Input).value or 'CVC'
+            is_active = self.query_one("#rule_active", Select).value
+
+            # Build cultural rule data
+            rule_data = {
+                'name': name,
+                'source_languages': json.dumps(languages),
+                'blend_ratio': json.dumps({}),  # Could be expanded in future
+                'phonetic_inventory': json.dumps({
+                    'consonants': consonants,
+                    'vowels': vowels
+                }),
+                'syllable_structure': syllable_structure,
+                'modification_techniques': json.dumps({
+                    'gemination': True,
+                    'metathesis': False,
+                    'lenition': False
+                }),
+                'naming_conventions': json.dumps({
+                    'character': {'syllables': '2-3', 'suffix': ''},
+                    'location': {'suffix': '-ar'}
+                }),
+                'themes': json.dumps(themes),
+                'example_names': json.dumps(examples),
+                'is_active': is_active
+            }
+
+            # Save to database
+            if self.selected_rule and self.selected_rule.get('id'):
+                # Update existing
+                cursor = self.db_models.conn.cursor()
+                cursor.execute("""
+                    UPDATE cultural_rules
+                    SET name = ?, source_languages = ?, blend_ratio = ?,
+                        phonetic_inventory = ?, syllable_structure = ?,
+                        modification_techniques = ?, naming_conventions = ?,
+                        themes = ?, example_names = ?, is_active = ?
+                    WHERE id = ?
+                """, (
+                    rule_data['name'], rule_data['source_languages'], rule_data['blend_ratio'],
+                    rule_data['phonetic_inventory'], rule_data['syllable_structure'],
+                    rule_data['modification_techniques'], rule_data['naming_conventions'],
+                    rule_data['themes'], rule_data['example_names'], rule_data['is_active'],
+                    self.selected_rule['id']
+                ))
+                self.db_models.conn.commit()
+                self.app.notify(f"Updated cultural rule '{name}'")
+            else:
+                # Create new
+                cursor = self.db_models.conn.cursor()
+                cursor.execute("""
+                    INSERT INTO cultural_rules (
+                        name, source_languages, blend_ratio, phonetic_inventory,
+                        syllable_structure, modification_techniques, naming_conventions,
+                        themes, example_names, is_active
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    rule_data['name'], rule_data['source_languages'], rule_data['blend_ratio'],
+                    rule_data['phonetic_inventory'], rule_data['syllable_structure'],
+                    rule_data['modification_techniques'], rule_data['naming_conventions'],
+                    rule_data['themes'], rule_data['example_names'], rule_data['is_active']
+                ))
+                self.db_models.conn.commit()
+                self.app.notify(f"Created cultural rule '{name}'")
+
+            # Refresh list and hide editor
+            self.refresh_rules_list()
+            self.hide_editor()
+
+        except Exception as e:
+            self.app.notify(f"Error saving rule: {str(e)}", severity="error")
+
+    def _handle_delete_confirm(self, confirmed):
+        """Handle delete confirmation."""
+        if confirmed and self.selected_rule:
+            try:
+                cursor = self.db_models.conn.cursor()
+                cursor.execute("DELETE FROM cultural_rules WHERE id = ?", (self.selected_rule['id'],))
+                self.db_models.conn.commit()
+                self.app.notify(f"Deleted cultural rule '{self.selected_rule['name']}'")
+                self.selected_rule = None
+                self.refresh_rules_list()
+            except Exception as e:
+                self.app.notify(f"Error deleting rule: {str(e)}", severity="error")

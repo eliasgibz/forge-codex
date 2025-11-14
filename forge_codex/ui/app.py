@@ -12,7 +12,7 @@ from ..database.schema import Database
 from ..database.models import DatabaseModels
 from .panels import EntityListPanel, EntityDetailPanel
 from .modals import (NameGeneratorModal, ConfirmDialog, NewCharacterModal,
-                     UniversalEntityModal, ExportModal, HelpModal)
+                     UniversalEntityModal, ExportModal, HelpModal, CulturalRulesManagerModal)
 
 
 class ForgeCodexApp(App):
@@ -217,6 +217,9 @@ class ForgeCodexApp(App):
 
         elif button_id == "generate_name_button":
             self.action_generate_name()
+
+        elif button_id == "manage_cultural_rules_button":
+            self.action_manage_cultural_rules()
 
         elif button_id == "edit_button":
             self.action_edit_entity()
@@ -531,6 +534,23 @@ class ForgeCodexApp(App):
             self.push_screen(HelpModal())
         except Exception as e:
             self.notify(f"Error opening help: {str(e)}", severity="error")
+
+    def action_manage_cultural_rules(self):
+        """Open the Cultural Rules manager."""
+        try:
+            self.push_screen(
+                CulturalRulesManagerModal(self.models),
+                self._handle_cultural_rules_updated
+            )
+        except Exception as e:
+            self.notify(f"Error opening Cultural Rules manager: {str(e)}", severity="error")
+
+    def _handle_cultural_rules_updated(self, updated):
+        """Handle cultural rules being updated."""
+        if updated:
+            # Reload cultural rules
+            self.cultural_rules = self.models.cultural_rules.get_all()
+            self.notify("Cultural rules updated", severity="information")
 
     def action_quit(self):
         """Quit the application."""
