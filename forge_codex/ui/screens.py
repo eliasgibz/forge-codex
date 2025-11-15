@@ -341,7 +341,6 @@ class ProjectDashboardScreen(Screen):
 
     .mode-icon {
         text-align: center;
-        font-size: 3;
     }
 
     .mode-title {
@@ -494,7 +493,6 @@ class WorldbuildingModeScreen(Screen):
 
     .entity-icon {
         text-align: center;
-        font-size: 2;
     }
 
     .entity-label {
@@ -688,7 +686,6 @@ class DatabaseModeScreen(Screen):
 
     .entity-icon {
         text-align: center;
-        font-size: 2;
     }
 
     .entity-label {
