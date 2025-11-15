@@ -4,7 +4,7 @@ Modal dialogs for Forge Codex.
 
 from textual.screen import ModalScreen
 from textual.widgets import Static, Button, Select, Input, Label, RadioButton, RadioSet
-from textual.containers import Container, Vertical, Horizontal, Grid
+from textual.containers import Container, Vertical, Horizontal, Grid, ScrollableContainer
 from textual.app import ComposeResult
 from typing import List, Dict, Tuple
 
@@ -44,8 +44,6 @@ class NameGeneratorModal(ModalScreen):
 
     def compose(self) -> ComposeResult:
         """Compose the name generator modal."""
-        from textual.containers import ScrollableContainer
-
         with ScrollableContainer(id="name_gen_dialog"):
             yield Label("Generate Name", markup=True)
             yield Static("")  # Spacer
