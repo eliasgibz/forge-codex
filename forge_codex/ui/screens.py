@@ -399,13 +399,11 @@ class ProjectDashboardScreen(Screen):
             # Get project stats
             stats = self.project_manager.get_project_stats(self.project['database_path'])
 
-            grid = Grid(classes="stats-grid")
-            for entity_type, count in stats.items():
-                icon = get_entity_icon(entity_type)
-                card = Static(f"{icon} {count} {entity_type.title()}", classes="stat-card")
-                grid.mount(card)
-
-            yield grid
+            # Use context manager to properly mount children
+            with Grid(classes="stats-grid"):
+                for entity_type, count in stats.items():
+                    icon = get_entity_icon(entity_type)
+                    yield Static(f"{icon} {count} {entity_type.title()}", classes="stat-card")
 
             # Quick actions
             yield Static("")
@@ -522,8 +520,6 @@ class WorldbuildingModeScreen(Screen):
             yield Static("WHAT DO YOU WANT TO CREATE?", classes="header")
 
             # Entity type grid
-            grid = Grid(classes="entity-grid")
-
             entity_types = [
                 ('characters', 'CHARACTER', 'Create a person'),
                 ('locations', 'LOCATION', 'Build a place'),
@@ -534,16 +530,15 @@ class WorldbuildingModeScreen(Screen):
                 ('events', 'EVENT', 'Record history'),
             ]
 
-            for entity_type, label, tooltip in entity_types:
-                icon = get_entity_icon(entity_type)
-                btn = Button(
-                    f"{icon}\n{label}",
-                    id=f"create_{entity_type}",
-                    classes="entity-card"
-                )
-                grid.mount(btn)
-
-            yield grid
+            # Use context manager to properly mount children
+            with Grid(classes="entity-grid"):
+                for entity_type, label, tooltip in entity_types:
+                    icon = get_entity_icon(entity_type)
+                    yield Button(
+                        f"{icon}\n{label}",
+                        id=f"create_{entity_type}",
+                        classes="entity-card"
+                    )
 
             # Tools
             yield Static("")
@@ -729,24 +724,21 @@ class DatabaseModeScreen(Screen):
             # Entity type grid
             stats = self.project_manager.get_project_stats(self.project['database_path'])
 
-            grid = Grid(classes="entity-grid")
-
             entity_types = [
                 'characters', 'locations', 'materials', 'creatures',
                 'factions', 'concepts', 'events'
             ]
 
-            for entity_type in entity_types:
-                icon = get_entity_icon(entity_type)
-                count = stats.get(entity_type, 0)
-                btn = Button(
-                    f"{icon}\n({count})\n{entity_type.upper()}",
-                    id=f"browse_{entity_type}",
-                    classes="browse-card"
-                )
-                grid.mount(btn)
-
-            yield grid
+            # Use context manager to properly mount children
+            with Grid(classes="entity-grid"):
+                for entity_type in entity_types:
+                    icon = get_entity_icon(entity_type)
+                    count = stats.get(entity_type, 0)
+                    yield Button(
+                        f"{icon}\n({count})\n{entity_type.upper()}",
+                        id=f"browse_{entity_type}",
+                        classes="browse-card"
+                    )
 
             # Tools
             yield Static("")
