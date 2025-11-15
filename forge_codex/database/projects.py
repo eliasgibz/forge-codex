@@ -61,39 +61,61 @@ class ProjectManager:
 
     def create_project(self, name: str, description: str = "") -> int:
         """Create a new project with its own database."""
-        cursor = self.conn.cursor()
+        try:
+            cursor = self.conn.cursor()
 
-        # Generate database path
-        safe_name = "".join(c if c.isalnum() or c in (' ', '-', '_') else '_' for c in name)
-        safe_name = safe_name.replace(' ', '_').lower()
-        db_filename = f"{safe_name}.db"
-        db_path = Path(self.db_path).parent / db_filename
+            # Validate name
+            if not name or not name.strip():
+                raise ValueError("Project name cannot be empty")
 
-        # Create timestamp
-        now = datetime.now().isoformat()
+            # Generate database path
+            safe_name = "".join(c if c.isalnum() or c in (' ', '-', '_') else '_' for c in name)
+            safe_name = safe_name.replace(' ', '_').lower()
+            db_filename = f"{safe_name}.db"
+            db_path = Path(self.db_path).parent / db_filename
 
-        # Insert project
-        cursor.execute("""
-            INSERT INTO projects (name, description, database_path, created_at, last_accessed, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (name, description, str(db_path), now, now, now))
+            # Ensure data directory exists
+            db_path.parent.mkdir(parents=True, exist_ok=True)
 
-        project_id = cursor.lastrowid
-        self.conn.commit()
+            # Create timestamp
+            now = datetime.now().isoformat()
 
-        # Initialize the project's database
-        self._initialize_project_database(db_path)
+            # Insert project
+            cursor.execute("""
+                INSERT INTO projects (name, description, database_path, created_at, last_accessed, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (name.strip(), description, str(db_path), now, now, now))
 
-        return project_id
+            project_id = cursor.lastrowid
+            self.conn.commit()
+
+            # Initialize the project's database
+            self._initialize_project_database(db_path)
+
+            return project_id
+
+        except sqlite3.IntegrityError as e:
+            raise ValueError(f"Project '{name}' already exists") from e
+        except Exception as e:
+            # Rollback on error
+            if self.conn:
+                self.conn.rollback()
+            raise RuntimeError(f"Failed to create project: {str(e)}") from e
 
     def _initialize_project_database(self, db_path: Path):
         """Initialize a new project database with schema."""
-        from .schema import Database
+        try:
+            from .schema import Database
 
-        # Create and initialize the project database
-        project_db = Database(db_path)
-        project_db.initialize_database()
-        project_db.close()
+            # Create and initialize the project database
+            project_db = Database(db_path)
+            project_db.initialize_database()
+            project_db.close()
+        except Exception as e:
+            # Clean up database file if initialization fails
+            if db_path.exists():
+                db_path.unlink()
+            raise RuntimeError(f"Failed to initialize project database: {str(e)}") from e
 
     def get_all_projects(self) -> List[Dict[str, Any]]:
         """Get all projects ordered by last accessed."""

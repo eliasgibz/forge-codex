@@ -64,7 +64,8 @@ class ProjectSelectionScreen(Screen):
     }
 
     ListView {
-        height: 20;
+        height: auto;
+        max-height: 15;
         border: solid $primary-background;
         margin: 1 0;
     }
@@ -86,7 +87,7 @@ class ProjectSelectionScreen(Screen):
 
             yield Static("")
             with Horizontal():
-                yield Button("[green]➕ Create New Project[/]", id="new_project_btn", variant="success")
+                yield Button("➕ Create New Project", id="new_project_btn", variant="success")
                 yield Button("Open", id="open_project_btn", variant="primary")
                 yield Button("Delete", id="delete_project_btn", variant="error")
 
